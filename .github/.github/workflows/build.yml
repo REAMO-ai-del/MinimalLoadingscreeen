@@ -1,0 +1,35 @@
+name: Build and test
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the jar
+        run: bash ./gradlew build -x runClientGameTest --stacktrace
+      - name: Upload the jar (not yet tested in game)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinimalLoadingScreen-jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+      - name: In-game test (starts Minecraft in a virtual display)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+          xvfb-run -a -s "-screen 0 1280x720x24" bash ./gradlew runClientGameTest --stacktrace
+        timeout-minutes: 20
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-screenshots-and-logs
+          path: |
+            build/run/**/screenshots/**
+            build/run/**/logs/**
+            build/run/**/crash-reports/**
